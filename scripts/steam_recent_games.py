@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Find recently released Steam games above a review-count threshold.
 
-The script reads Steam's public store-search results, checks each recent game's
-review summary, and stores both the current game state and daily snapshots in
-SQLite. It uses only Python's standard library.
+The script reads Steam's public store-search results, screens Steam purchase
+counts in batches, and saves exact candidate summaries and snapshots in SQLite.
+It uses only Python's standard library.
 """
 
 from __future__ import annotations
@@ -28,7 +28,8 @@ from urllib.request import Request, urlopen
 
 
 SEARCH_URL = "https://store.steampowered.com/search/results/"
-REVIEWS_URL = "https://store.steampowered.com/appreviews/{appid}"
+REVIEWS_URL = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
+ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
 HOVER_URL = "https://store.steampowered.com/apphoverpublic/{appid}"
 DEFAULT_USER_AGENT = "steam-recent-review-tracker/1.0 (personal research)"
 
@@ -48,6 +49,7 @@ class SearchResultsParser(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
+        self.row_count = 0
         self.games: list[
             tuple[int, str, str, int | None, tuple[int, ...], str | None]
         ] = []
@@ -65,7 +67,11 @@ class SearchResultsParser(HTMLParser):
         classes = set((attrs.get("class") or "").split())
 
         if tag == "a" and "search_result_row" in classes:
-            raw_appid = (attrs.get("data-ds-appid") or "").split(",", 1)[0]
+            self.row_count += 1
+            # Packages can list an older base game under a new release date.
+            if not (attrs.get("data-ds-itemkey") or "App_").startswith("App_"):
+                return
+            raw_appid = attrs.get("data-ds-appid") or ""
             if raw_appid.isdigit():
                 self._in_row = True
                 self._appid = int(raw_appid)
@@ -264,10 +270,7 @@ def discover_recent_games(
         parser = SearchResultsParser()
         parser.feed(payload.get("results_html", ""))
         if not parser.games:
-            if start == 0:
-                raise RuntimeError("Steam search returned no parseable game rows")
-            complete = True
-            break
+            raise RuntimeError("Steam search ended before reaching the cutoff")
 
         reached_cutoff = False
         for appid, name, raw_date, price_cents, tag_ids, capsule_url in parser.games:
@@ -288,27 +291,48 @@ def discover_recent_games(
         if reached_cutoff:
             complete = True
             break
-        start += len(parser.games)
+        start += parser.row_count
         if search_delay > 0:
             time.sleep(search_delay + random.uniform(0, min(0.25, search_delay)))
 
     return list(games.values()), complete
 
 
+def review_candidates(client: SteamClient, games: list[Game], minimum: int) -> list[Game]:
+    """Screen in batches, allowing for lag between store and review counts."""
+    candidates = []
+    for start in range(0, len(games), 100):
+        batch = games[start:start + 100]
+        query = {
+            "ids": [{"appid": game.appid} for game in batch],
+            "context": {"language": "english", "country_code": "US"},
+            "data_request": {"include_reviews": True},
+        }
+        payload = client.get_json(ITEMS_URL, {"input_json": json.dumps(query)})
+        counts = {
+            item["id"]: item.get("reviews", {}).get("summary_filtered", {}).get("review_count")
+            for item in payload["response"]["store_items"]
+        }
+        for game in batch:
+            count = counts.get(game.appid)
+            if count is None or count >= minimum * 0.8:
+                candidates.append(game)
+    return candidates
+
+
 def fetch_review_summary(client: SteamClient, appid: int, purchase_type: str) -> dict[str, Any]:
-    payload = client.get_json(
-        REVIEWS_URL.format(appid=appid),
-        {
-            "json": 1,
-            "filter": "recent",
-            "language": "all",
-            "purchase_type": purchase_type,
-            "num_per_page": 1,
-        },
-    )
-    if payload.get("success") != 1 or "query_summary" not in payload:
+    query = {
+        "appid": appid,
+        "filter": 1,  # Recent
+        "languages": ["all"],
+        "purchase_type": {"steam": 0, "all": 1, "non_steam_purchase": 2}[purchase_type],
+        "num_per_page": 1,
+    }
+    payload = client.get_json(REVIEWS_URL, {"input_json": json.dumps(query)})
+    summary = payload["response"]["query_summary"]
+    if "total_reviews" not in summary:
         raise RuntimeError(f"Invalid review response for app {appid}")
-    return payload["query_summary"]
+    return summary
 
 
 def fetch_tags(client: SteamClient, appid: int) -> list[str]:
@@ -581,17 +605,16 @@ def main() -> int:
             args.max_games,
             args.search_delay,
         )
-        if discovery_complete:
-            db.execute("UPDATE games SET in_window = 0")
-
         qualified: list[tuple[Game, int]] = []
         checked = 0
-        for index, game in enumerate(games, start=1):
-            try:
-                summary = fetch_review_summary(client, game.appid, args.purchase_type)
-            except Exception as exc:
-                print(f"Warning: skipping {game.appid} ({game.name}): {exc}", file=sys.stderr)
-                continue
+        candidates = games
+        if args.purchase_type == "steam":
+            candidates = review_candidates(client, games, args.min_reviews)
+        print(f"Checking {len(candidates)} candidates from {len(games)} games", file=sys.stderr)
+        if discovery_complete:
+            db.execute("UPDATE games SET in_window = 0")
+        for index, game in enumerate(candidates, start=1):
+            summary = fetch_review_summary(client, game.appid, args.purchase_type)
             checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             tags: list[str] = []
             if int(summary.get("total_reviews", 0)) >= args.min_reviews:
@@ -613,9 +636,10 @@ def main() -> int:
                 qualified.append((game, int(summary["total_reviews"])))
             checked += 1
             if index % 25 == 0:
-                db.commit()
-                print(f"Checked reviews for {index}/{len(games)} games", file=sys.stderr)
+                print(f"Checked reviews for {index}/{len(candidates)} games", file=sys.stderr)
 
+        if discovery_complete and not qualified:
+            raise RuntimeError("No qualifying games found, refusing to publish an empty list")
         purged = 0
         if discovery_complete:
             expired = db.execute(
@@ -653,6 +677,7 @@ def main() -> int:
         print(f"Removed {purged} games released before {cutoff.isoformat()}")
         return 0
     except Exception as exc:
+        db.rollback()
         finished_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         db.execute(
             "UPDATE collection_runs SET finished_at=?, status='failed', error=? WHERE id=?",

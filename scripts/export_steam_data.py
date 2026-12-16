@@ -29,7 +29,7 @@ def export(database: Path, output: Path) -> None:
     try:
         latest = db.execute(
             """
-            SELECT started_at, finished_at, cutoff_date
+            SELECT started_at, finished_at, cutoff_date, purchase_type
             FROM collection_runs
             WHERE status = 'complete' AND finished_at IS NOT NULL
             ORDER BY id DESC LIMIT 1
@@ -38,11 +38,21 @@ def export(database: Path, output: Path) -> None:
         if latest is None:
             raise RuntimeError("No completed collection run found")
 
+        # A game may have been tracked below 500 before first entering a table.
+        previously_listed = {
+            row["appid"] for row in db.execute(
+                """
+                SELECT DISTINCT appid FROM review_snapshots
+                WHERE captured_at < ? AND purchase_type = ? AND total_reviews >= ?
+                """,
+                (latest["started_at"], latest["purchase_type"], CATEGORIES["rising"][0]),
+            )
+        }
         rows = db.execute(
             """
             SELECT appid, name, release_date, total_reviews, total_positive,
                    price_cents, capsule_url, tags_json, owners_estimated,
-                   revenue_estimated_cents, first_seen_at
+                   revenue_estimated_cents
             FROM games
             WHERE in_window = 1 AND qualifies = 1 AND release_date >= ?
             ORDER BY total_reviews DESC, release_date DESC
@@ -78,7 +88,7 @@ def export(database: Path, output: Path) -> None:
                     "owners_estimated": row["owners_estimated"],
                     "revenue_estimated_cents": row["revenue_estimated_cents"],
                     "category": category,
-                    "is_new": row["first_seen_at"] >= latest["started_at"],
+                    "is_new": appid not in previously_listed,
                 }
             )
 

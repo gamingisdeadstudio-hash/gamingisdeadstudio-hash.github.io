@@ -105,7 +105,7 @@ h1 {
 
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -283,7 +283,7 @@ h1 {
 
 @media (max-width: 1080px) {
   .project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .project-card:last-child { grid-column: 1 / -1; aspect-ratio: 3 / 1; }
+  .project-card:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 3 / 1; }
 }
 
 @media (max-width: 680px) {

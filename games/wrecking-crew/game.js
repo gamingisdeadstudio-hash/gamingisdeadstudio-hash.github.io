@@ -161,6 +161,7 @@ function stopFiring(){
   fireHeld=bufferedClick=false
 }
 function use(repeat=false){
+  if(timeAttack&&selected!==1)equip(1)
   if(won&&selected!==1)return
   const time=performance.now()
   if(downhill&&time<nextFire){
@@ -277,7 +278,7 @@ function reset(){
   for(const tile of boostTiles.values())tile.pad.used=false
   resetTrial()
   routeMap?.invalidate()
-  equip(selected);say(climbing?'Climb restarted':'Site restored')
+  equip(timeAttack?1:selected);say(climbing?'Climb restarted':'Site restored')
 }
 $('reset').onclick=reset
 $('controls').onclick=()=>$('help').hidden=!$('help').hidden
@@ -291,7 +292,7 @@ onkeydown=e=>{
     return
   }
   if(e.target?.type==='range'&&e.code.startsWith('Arrow'))return
-  if(climbing&&['KeyG','KeyF','KeyC'].includes(e.code))return
+  if(timeAttack&&['KeyG','KeyF','KeyC'].includes(e.code))return
   if(e.code==='KeyG'||(e.code==='Escape'&&!$('gear').hidden)){
     if(!e.repeat)menu($('gear').hidden)
     e.preventDefault();return
@@ -301,7 +302,7 @@ onkeydown=e=>{
   if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code))startTrial()
   keys.add(e.code)
   if(e.repeat)return
-  if(/^Digit[1-6]$/.test(e.code))equip(Number(e.code.slice(-1))-1)
+  if(!timeAttack&&/^Digit[1-6]$/.test(e.code))equip(Number(e.code.slice(-1))-1)
   if(e.code==='KeyB')rival?.toggle()
   if(e.code==='KeyR')reset()
   if(e.code==='KeyC'&&cells.size){
@@ -343,7 +344,7 @@ onmousemove=e=>{
   if(!$('gear').hidden||(!document.pointerLockElement&&!(e.buttons&1)))return
   yaw-=e.movementX*.0022;pitch=T.MathUtils.clamp(pitch-e.movementY*.0022,-1.56,1.56)
 }
-onwheel=e=>!$('entry').open&&!records?.open&&$('gear').hidden&&equip((selected+(e.deltaY>0?1:5))%6)
+onwheel=e=>!timeAttack&&!$('entry').open&&!records?.open&&$('gear').hidden&&equip((selected+(e.deltaY>0?1:5))%6)
 // Exercise the actual instanced-color and sprite shader variants before the
 // first hit. A compile-only pass can still defer GPU work until the first draw.
 function warmImpactEffects(){

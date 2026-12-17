@@ -126,6 +126,18 @@ body.watching:after{content:"";position:fixed;left:50%;top:50%;width:4px;height:
 #entry p{margin:8px 0 18px;font:15px/1.35 system-ui;text-transform:none;color:#c7d7e6}
 #entry button{background:var(--gold);color:#141b28;width:100%;justify-content:center;padding:12px}
 #runs bdi{overflow-wrap:anywhere;text-transform:none}
+body.rockets #rack div:not(:nth-child(2)),body.rockets #rack span{display:none}
+body.rockets #rack div.active{cursor:default}
+#choices a{color:white;display:block;padding:9px 0;border-top:1px solid #ffffff32;text-decoration:none}
+#choices a:hover,#choices a:focus{color:var(--gold)}
+#choices #startRace{font-size:24px;padding:17px;margin:9px 0}
+#benchmark{border-left:3px solid var(--gold);padding:8px 12px;background:#ffffff0b;margin:14px 0;font:15px/1.5 system-ui;text-transform:none}
+#benchmark strong{color:var(--gold)}
+#archives{margin:14px 0}
+#archives summary{cursor:pointer;color:#8effeb}
+#legacy div{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:15px}
+#legacy span{margin-left:auto;color:var(--gold)}
+#legacy button{width:auto;margin:0;padding:5px;font-size:14px}
 </style>
 <canvas id="view"></canvas>
 <main>
@@ -164,9 +176,10 @@ body.watching:after{content:"";position:fixed;left:50%;top:50%;width:4px;height:
 </section></div>
 </main>
 <dialog id="records" aria-label="Time Attack leaderboard"><section>
-<h2>Leaderboard</h2>Time Attack &nbsp; / &nbsp; Local top 10
+<h2>Leaderboard</h2>Time Attack · Rockets only · Local top 10
+<div id="benchmark"><strong>Studio target · 0:20.993</strong><br>Earlier rules. Only rockets were used in this run.</div>
 <div id="runs"></div><small id="recordInfo"></small>
-<button id="closeRecords">Back</button></section></dialog>
+<details id="archives"><summary>Earlier rules · All weapons allowed</summary><div id="legacy"></div></details><button id="closeRecords">Back</button></section></dialog>
 <div id="playback" hidden>
 <div><b id="replayTitle"></b><span id="elapsed"></span></div>
 <input type="range" min="0" step="1" id="scrub" aria-label="Replay position">
@@ -177,8 +190,17 @@ body.watching:after{content:"";position:fixed;left:50%;top:50%;width:4px;height:
 <label for="alias">Leaderboard name</label>
 <input id="alias" required maxlength="16" autocomplete="off" placeholder="Your nickname" aria-describedby="aliasHint" autofocus>
 <p id="aliasHint">Use up to 16 letters, numbers, spaces, dots, dashes or underscores. Times and names stay in this browser.</p>
-<button type="submit">Play Time Attack →</button></form></dialog>
-<script src="three.min.js"></script><script src="world.js"></script><script src="downhill.js"></script><script src="harbor.js"></script><script src="liberty.js"></script><script src="site.js"></script><script src="facades.js"></script><script src="city.js"></script><script src="surf.js"></script><script src="skywell.js"></script><script src="statue.js"></script><script src="tools.js"></script><script src="collapse.js"></script><script src="player.js"></script><script src="arcade.js"></script><script src="audio-ui.js"></script><script src="jungle.js"></script><script src="rewards.js"></script><script src="trial.js"></script><script src="pace.js"></script><script src="minimap.js"></script><script src="entry.js"></script><script src="replay.js"></script><script src="game.js"></script></html>
+<button type="submit">Continue →</button></form>
+<div id="choices" hidden>
+<h2 id="modeTitle">Choose a mode</h2>
+<small>Recommended first</small>
+<button id="startRace" type="button">Time Attack →</button>
+<p>Race downhill with just a rocket launcher. Blast through obstacles and beat your best time.</p>
+<a href="?map=city">Rush City · Score attack</a>
+<a href="?map=liberty">Liberty Island · Free destruction</a>
+<a href="?map=skywell">Skywell · Rocket climb</a>
+</div></dialog>
+<script src="three.min.js"></script><script src="world.js"></script><script src="downhill.js?v=rockets1"></script><script src="harbor.js"></script><script src="liberty.js"></script><script src="site.js"></script><script src="facades.js"></script><script src="city.js"></script><script src="surf.js"></script><script src="skywell.js"></script><script src="statue.js"></script><script src="tools.js?v=rockets1"></script><script src="collapse.js"></script><script src="player.js"></script><script src="arcade.js"></script><script src="audio-ui.js"></script><script src="jungle.js"></script><script src="rewards.js"></script><script src="trial.js"></script><script src="pace.js"></script><script src="minimap.js"></script><script src="entry.js?v=rockets1"></script><script src="replay.js?v=rockets1"></script><script src="game.js?v=rockets1"></script></html>
 
 
 

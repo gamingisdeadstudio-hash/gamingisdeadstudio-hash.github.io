@@ -25,7 +25,38 @@ function createRecords(){
     if(trial.state==='running')records.events.push([Math.round(performance.now()-trial.start),...data])
   }
   const hasPOV=()=>rival.bestPath.length>=2&&rival.bestPath.every(p=>p.length===9)
+  // The earlier all-weapons board and ghost remain read-only on this device.
+  const legacyKey='rushCity.blocks2'
+  function readLegacy(suffix){
+    try{return JSON.parse(localStorage.getItem(legacyKey+suffix))}catch{return null}
+  }
+  let playbackEvents=[]
+  function legacyBoard(){
+    const list=$('legacy')
+    list.replaceChildren()
+    const times=new Map([20993,21356,21415,21767,21885,23339,28378,29326].map(ms=>[ms,'Gaming Is Dead Studio']))
+    const local=readLegacy('.top10'),best=readLegacy('.best')
+    for(const r of [...(Array.isArray(local)?local:[]),{time:best}]){
+      if(!Number.isFinite(r?.time)||r.time<=0)continue
+      const ms=Math.round(r.time*1000)
+      if(!times.has(ms))times.set(ms,cleanAlias(r.name)||'Player')
+    }
+    const ghost=readLegacy('.ghost')
+    for(const [ms,name] of [...times].sort((a,b)=>a[0]-b[0])){
+      const row=document.createElement('div'),clock=document.createElement('span')
+      row.append(name,clock);clock.textContent=raceTime(ms/1000)
+      if(ghost?.score===ms/1000&&Array.isArray(ghost.path)&&ghost.path.length>=2&&
+         ghost.path.every(p=>Array.isArray(p)&&p.length===9&&p.every(Number.isFinite)&&models[p[8]])){
+        const button=document.createElement('button')
+        button.textContent='POV'
+        button.onclick=()=>watch(ghost.score,ghost.path,'Local legacy',Array.isArray(ghost.events)?ghost.events:[])
+        row.append(button)
+      }
+      list.append(row)
+    }
+  }
   function show(){
+    legacyBoard()
     keys.clear();stopFiring();jump=false;jumpBuffer=0
     document.exitPointerLock?.()
     const list=$('runs')
@@ -57,7 +88,8 @@ function createRecords(){
   const camera=new T.PerspectiveCamera(58,1,.1,900)
   const rocket=new T.Mesh(new T.SphereGeometry(.24,8,6),new T.MeshBasicMaterial({color:0xffcb35}))
   let restore,worldTime,eventIndex,lastFire
-  function watch(time,path,name){
+  function watch(time,path,name,events=rival.events){
+    playbackEvents=events
     playing=path;previous=0;paused=false;rate=1
     $('replayTitle').textContent=name+' · Personal best POV'
     seek.max=Math.round(time*1000);seek.value=0
@@ -112,7 +144,7 @@ function createRecords(){
   }
   function advanceWorld(ms){
     if(ms<worldTime)rewind()
-    const events=rival.events
+    const events=playbackEvents
     while(eventIndex<events.length&&events[eventIndex][0]<=ms){
       const event=events[eventIndex++]
       updateCollapse((event[0]-worldTime)/1000,false,true)

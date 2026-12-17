@@ -20,8 +20,12 @@ if(timeAttack&&!climbing){
     }
     runAlias=name
     try{localStorage.setItem('wrecking.alias',name)}catch{}
-    gate.close()
+    $('signup').hidden=true
+    $('choices').hidden=false
+    gate.setAttribute('aria-labelledby','modeTitle')
+    $('startRace').focus()
   }
+  $('startRace').onclick=()=>gate.close()
   gate.showModal()
   input.select()
 }

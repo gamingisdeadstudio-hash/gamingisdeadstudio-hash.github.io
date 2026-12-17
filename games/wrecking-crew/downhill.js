@@ -2,7 +2,7 @@
 const requestedMap=new URLSearchParams(location.search).get('map')
 const climbing=requestedMap==='skywell'
 const downhill=requestedMap!=='liberty',timeAttack=downhill&&requestedMap!=='city'
-const recordKey=climbing?'rushCity.skywell3':timeAttack?'rushCity.blocks2':'rushCity.avenues'
+const recordKey=climbing?'rushCity.skywell3':timeAttack?'rushCity.rockets1':'rushCity.avenues'
 const playHint=climbing?'Click to play  •  Rocket jump to the gold roof':timeAttack?'Click to play  •  Ride up or go under  •  Stripes are solid':
   downhill?'Click to play  •  Finish in 20s for ×5':'Click to play  •  Hold Space to hop'
 const roadY=z=>climbing?0:downhill?300+.25*z:0

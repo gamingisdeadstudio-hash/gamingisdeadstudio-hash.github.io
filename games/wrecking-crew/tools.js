@@ -82,13 +82,18 @@ let selected=0,kick=0
 let bufferedClick=false
 if(climbing)tips[1]='Fire at your feet  •  Choose any route to gold'
 function equip(i){
-  if(climbing&&i!==1)return
+  if(timeAttack&&i!==1)return
   bufferedClick=false
   selected=i
   models.forEach((g,j)=>{g.visible=j===i;$('rack').children[j].classList.toggle('active',g.visible)})
   $('label').textContent=tools[i]
   $('hint').textContent=tips[i]
   kick=0
+}
+if(timeAttack&&!climbing){
+  document.body.classList.add('rockets')
+  $('cheats').hidden=true
+  $('help').innerHTML='<b>Mouse</b>Look around<br><b>Left click</b>Fire rockets<br><b>Rocket jump</b>Impact within 9 m<br><b>W A S D</b>Move and steer<br><b>Space</b>Jump / Wall kick<br><b>Shift</b>Boost<br><b>B</b>Best run ghost<br><b>L</b>Leaderboard<br><b>R</b>Restart<br><b>T</b>Switch track<br><b>N / M</b>Music / Mute all<br><b>Esc</b>Release mouse'
 }
 equip(1)
 $('hint').textContent=playHint
